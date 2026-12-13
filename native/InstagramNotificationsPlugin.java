@@ -52,7 +52,15 @@ public class InstagramNotificationsPlugin extends Plugin {
             result.put("notifications", new JSArray(new JSONArray(raw)));
             call.resolve(result);
         } catch (JSONException e) {
-            call.reject("Não foi possível ler as notificações armazenadas.", e);
+            // Recover from malformed or legacy preferences instead of breaking the bridge.
+            getContext().getSharedPreferences(InstagramNotificationListener.PREFS, 0)
+                .edit()
+                .putString(InstagramNotificationListener.KEY_NOTIFICATIONS, "[]")
+                .apply();
+            JSObject recovered = new JSObject();
+            recovered.put("notifications", new JSArray());
+            recovered.put("recovered", true);
+            call.resolve(recovered);
         }
     }
 
