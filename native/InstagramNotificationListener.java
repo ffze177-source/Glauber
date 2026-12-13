@@ -35,7 +35,10 @@ public class InstagramNotificationListener extends NotificationListenerService {
         try {
             item.put("key", sbn.getKey());
             item.put("title", title == null ? "Instagram" : title.toString());
-            item.put("text", body == null ? "" : body.toString());
+            String notificationText = body == null ? "" : body.toString();
+            item.put("text", notificationText);
+            String audioProbe = ((title == null ? "" : title.toString()) + " " + notificationText).toLowerCase(java.util.Locale.ROOT);
+            item.put("isAudio", audioProbe.matches("(?s).*(\\baudio\\b|áudio|voice message|mensagem de voz|mensagem de áudio|🎤).*"));
             item.put("postedAt", sbn.getPostTime());
             item.put("canReply", canReply);
             item.put("packageName", INSTAGRAM_PACKAGE);
