@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Capacitor
+        run: npm install
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Install native notification bridge
+        run: |
+          mkdir -p android/app/src/main/java/com/instagrambot/notifications
+          cp native/InstagramNotificationListener.java android/app/src/main/java/com/instagrambot/notifications/
+          cp native/InstagramNotificationsPlugin.java android/app/src/main/java/com/instagrambot/notifications/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          service = '''
+                  <service
+                      android:name="com.instagrambot.notifications.InstagramNotificationListener"
+                      android:label="Instagram AI MultiBot"
+                      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.notification.NotificationListenerService" />
+                      </intent-filter>
+                  </service>
+          '''
+          if 'InstagramNotificationListener' not in s:
+              s = s.replace('</application>', service + '\n    </application>')
+          p.write_text(s)
+          main = Path('android/app/src/main/java/com/instagrambot/multibot/MainActivity.java')
+          ms = main.read_text()
+          if 'InstagramNotificationsPlugin' not in ms:
+              ms = ms.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;\nimport com.instagrambot.notifications.InstagramNotificationsPlugin;')
+              ms = ms.replace('public class MainActivity extends BridgeActivity {', 'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InstagramNotificationsPlugin.class);\n        super.onCreate(savedInstanceState);\n    }')
+          main.write_text(ms)
+          PY
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-ai-multibot-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
