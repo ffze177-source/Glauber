@@ -18,7 +18,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -49,13 +48,15 @@ jobs:
                   </service>
           '''
           if 'InstagramNotificationListener' not in s:
-              s = s.replace('</application>', service + '\n    </application>')
+              s = s.replace('</application>', service + chr(10) + '    </application>')
           p.write_text(s)
           main = Path('android/app/src/main/java/com/instagrambot/multibot/MainActivity.java')
           ms = main.read_text()
           if 'InstagramNotificationsPlugin' not in ms:
-              ms = ms.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;\nimport com.instagrambot.notifications.InstagramNotificationsPlugin;')
-              ms = ms.replace('public class MainActivity extends BridgeActivity {', 'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InstagramNotificationsPlugin.class);\n        super.onCreate(savedInstanceState);\n    }')
+              ms = ms.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;' + chr(10) + 'import com.instagrambot.notifications.InstagramNotificationsPlugin;')
+              hook = 'public class MainActivity extends BridgeActivity {'
+              replacement = hook + chr(10) + '    @Override' + chr(10) + '    public void onCreate(android.os.Bundle savedInstanceState) {' + chr(10) + '        registerPlugin(InstagramNotificationsPlugin.class);' + chr(10) + '        super.onCreate(savedInstanceState);' + chr(10) + '    }'
+              ms = ms.replace(hook, replacement)
           main.write_text(ms)
           PY
       - name: Build debug APK
